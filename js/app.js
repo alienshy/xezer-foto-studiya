@@ -7,6 +7,9 @@
   let GALLERY = [];
   const CART_KEY = "xezer-cart";
   const state = { query: "" };
+  const opened = new Set();
+  const FOLD_OVER = 10;
+  const moreLabel = (open, n) => (open ? "Yığ" : `Hamısını göstər (${n})`);
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -171,8 +174,12 @@
       const list = q ? all.filter((p) => norm(p.name + " " + p.description).includes(q)) : all;
       if (q && list.length === 0) return "";
       shown += list.length;
+      const foldable = !q && list.length > FOLD_OVER;
+      const open = opened.has(c.id);
+      const more = foldable
+        ? `<div class="more-row"><button type="button" class="button button-ghost more-button" data-more="${escapeHtml(c.id)}" aria-expanded="${open}">${moreLabel(open, list.length)}</button></div>` : "";
       const body = list.length
-        ? `<div class="grid">${list.map(cardHtml).join("")}</div>`
+        ? `<div class="grid${foldable && !open ? " folded" : ""}">${list.map(cardHtml).join("")}</div>${more}`
         : `<p class="cat-empty">Bu bölməyə məhsullar tezliklə əlavə olunacaq.</p>`;
       return `
         <section class="cat ${i % 2 ? "cat-dark" : "cat-light"}" id="cat-${escapeHtml(c.id)}" data-cat="${escapeHtml(c.id)}" aria-labelledby="h-${escapeHtml(c.id)}">
@@ -201,6 +208,17 @@
       if (label) label.textContent = q ? `Səbətdə ${q}` : "Səbətə at";
       $(".add", card).classList.toggle("in-cart", q > 0);
     });
+  }
+
+  function toggleCategory(button) {
+    const id = button.dataset.more;
+    const section = button.closest(".cat");
+    const open = !opened.has(id);
+    if (open) opened.add(id); else opened.delete(id);
+    $(".grid", section).classList.toggle("folded", !open);
+    button.setAttribute("aria-expanded", open);
+    button.textContent = moreLabel(open, $$(".card", section).length);
+    if (!open) section.scrollIntoView({ block: "start" });
   }
 
   let spy = null;
@@ -419,6 +437,7 @@
     const t = e.target.closest("button, [data-backdrop], a.pill");
     if (!t) return;
     if (t.dataset.open) openProduct(t.dataset.open);
+    else if (t.dataset.more) toggleCategory(t);
     else if (t.dataset.add) addToCart(t.dataset.add, t);
     else if (t.dataset.inc) setQty(t.dataset.inc, cart[t.dataset.inc] + 1);
     else if (t.dataset.dec) setQty(t.dataset.dec, cart[t.dataset.dec] - 1);
